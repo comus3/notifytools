@@ -20,10 +20,15 @@ Python start-up).
 Needs gcc, make, jansson, systemd (libsystemd).
 
     make check                                 # unit tests under ASan + UBSan
-    make install DEST=~/.local/lib/notifytools
+    make install-flat DEST=~/.local/lib/notifytools   # one directory in your home
+    sudo make install PREFIX=/usr/local             # or system-wide (links in bin/)
 
 The build is strict on purpose (`strict.mk`): every warning is an error, the static analyzer
 runs, the binaries are hardened.
+
+## Packaging
+
+`packaging/PKGBUILD` builds the tagged release for Arch Linux (`makepkg -si` in that folder).
 
 ## Licence
 
