@@ -1,0 +1,16 @@
+pkgbase = notifytools
+	pkgdesc = Desktop-notification helpers: Claude Code hooks, Bluetooth connect/disconnect, notifications held while on another session
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/comus3/notifytools
+	arch = x86_64
+	license = GPL-3.0-or-later
+	makedepends = git
+	depends = jansson
+	depends = systemd-libs
+	optdepends = swaync: the notification daemon rice-notify-hold drives
+	optdepends = bluez: for bt-notify
+	source = git+https://github.com/comus3/notifytools.git#tag=v0.1.0
+	sha256sums = SKIP
+
+pkgname = notifytools
