@@ -34,4 +34,4 @@ runs, the binaries are hardened.
 
 GPL-3.0-or-later (see `LICENSE`).
 
-I use these every day and keep them maintained. No guarantees, patches welcome.
+Personal tooling published as it is: patches welcome, no support promise.
