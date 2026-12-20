@@ -15,6 +15,7 @@ struct nt_note {
     const char *category;       /* hint, NULL to leave out */
     uint8_t urgency;            /* 0 low, 1 normal, 2 critical */
     int32_t timeout_ms;         /* -1: the server's default */
+    uint32_t replaces_id;       /* a notification of ours to replace in place, 0 for a new one */
 };
 
 /* Does the running notification server declare this capability ("body-markup")? */

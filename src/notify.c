@@ -34,7 +34,7 @@ bool nt_notify_on(sd_bus *bus, const struct nt_note *note, uint32_t *id)
     sd_bus_message *call = NULL;
     sd_bus_message *reply = NULL;
     bool ok = sd_bus_message_new_method_call(bus, &call, NAME, PATH, NAME, "Notify") >= 0
-        && sd_bus_message_append(call, "susss", note->app, (uint32_t)0, note->icon, note->summary, note->body) >= 0
+        && sd_bus_message_append(call, "susss", note->app, note->replaces_id, note->icon, note->summary, note->body) >= 0
         && sd_bus_message_open_container(call, 'a', "s") >= 0;
     for (const char *const *a = note->actions; ok && a != NULL && *a != NULL; a++) {
         ok = sd_bus_message_append(call, "s", *a) >= 0;

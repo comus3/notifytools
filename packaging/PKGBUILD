@@ -1,6 +1,6 @@
 # Maintainer: Côme Plantin-Carrenard <120224883+comus3@users.noreply.github.com>
 pkgname=notifytools
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Desktop-notification helpers: Claude Code hooks, Bluetooth connect/disconnect, notifications held while on another session"
 arch=('x86_64')

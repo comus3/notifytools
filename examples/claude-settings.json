@@ -1,11 +1,11 @@
 {
   "hooks": {
     "Stop": [
-      { "hooks": [ { "type": "command", "command": "~/.local/lib/notifytools/claude-notify stop" } ] }
+      { "hooks": [ { "type": "command", "command": "~/.local/lib/notifytools/claude-notify stop", "async": true } ] }
     ],
     "Notification": [
       { "matcher": "permission_prompt",
-        "hooks": [ { "type": "command", "command": "~/.local/lib/notifytools/claude-notify permission" } ] }
+        "hooks": [ { "type": "command", "command": "~/.local/lib/notifytools/claude-notify permission", "async": true } ] }
     ]
   }
 }

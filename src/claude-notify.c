@@ -5,18 +5,30 @@
  *   claude-notify permission  Notification hook (permission_prompt): "Claude asks"
  *                             (click = focus window)
  *
+ * One live notification per session: "finished" replaces a "Claude asks" still on screen,
+ * and an "asks" is held back a few seconds and dropped when the prompt was answered
+ * meanwhile (rules and state: session.h). CLAUDE_NOTIFY_ASK_DELAY_MS sets that wait
+ * (default 4000, 0 = at once). The hooks run "async": true, so the wait never holds
+ * Claude Code up.
+ *
  * Hook input arrives as JSON on stdin. Claude Code's own terminal notifications are off
  * (preferredNotifChannel = notifications_disabled in ~/.claude.json), otherwise kitty
  * shows each event a second time. */
+#include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <jansson.h>
 
+#include <systemd/sd-bus.h>
+
 #include "notify.h"
+#include "session.h"
 #include "text.h"
 
 #define INPUT_MAX (4U << 20)
@@ -67,25 +79,40 @@ static json_t *read_input(void)
     return data;
 }
 
-static int show(const json_t *data, const char *what, const char *key, const char *fallback, size_t max_chars)
+struct text {
+    const char *what;     /* "Claude finished" */
+    const char *key;      /* payload key of the body */
+    const char *fallback; /* body when the payload has none */
+    size_t max_chars;
+};
+
+struct post_ctx {
+    const json_t *data;
+    const struct text *text;
+};
+
+/* cn_backend.post: the notification itself, replacing replaces_id. */
+static bool post(void *opaque, uint32_t replaces_id, uint32_t *id)
 {
+    const struct post_ctx *ctx = opaque;
+    const struct text *t = ctx->text;
     char project[256];
     char cwd[4096];
-    const char *dir = json_string_value(json_object_get(data, "cwd"));
+    const char *dir = json_string_value(json_object_get(ctx->data, "cwd"));
     if ((dir == NULL || dir[0] == '\0') && getcwd(cwd, sizeof cwd) != NULL) {
         dir = cwd;
     }
     nt_project(dir, project, sizeof project);
 
-    const char *message = json_string_value(json_object_get(data, key));
+    const char *message = json_string_value(json_object_get(ctx->data, t->key));
     if (message == NULL || message[0] == '\0') {
-        message = fallback;
+        message = t->fallback;
     }
     char summary[320];
     char brief[1024];   /* max_chars characters of up to 4 bytes */
     char body[4 * 1024]; /* each of them as an entity at worst */
-    (void)snprintf(summary, sizeof summary, "%s \xC2\xB7 %s", what, project);
-    nt_short(message, max_chars, brief, sizeof brief);
+    (void)snprintf(summary, sizeof summary, "%s \xC2\xB7 %s", t->what, project);
+    nt_short(message, t->max_chars, brief, sizeof brief);
     /* Escape for markup only if the running server declares body-markup (swaync does; a
      * plain-text server would show the entities). */
     if (nt_server_can("body-markup")) {
@@ -104,8 +131,37 @@ static int show(const json_t *data, const char *what, const char *key, const cha
         .category = NULL,
         .urgency = 1,
         .timeout_ms = -1,
+        .replaces_id = replaces_id,
     };
-    return nt_notify(&note) ? 0 : 1;
+    sd_bus *bus = NULL;
+    bool ok = sd_bus_open_user(&bus) >= 0 && nt_notify_on(bus, &note, id);
+    sd_bus_flush_close_unref(bus);
+    return ok;
+}
+
+/* cn_backend.sleep_ms */
+static void sleep_ms(void *ctx, long ms)
+{
+    (void)ctx;
+    struct timespec left = {.tv_sec = ms / 1000, .tv_nsec = (ms % 1000) * 1000000L};
+    while (ms > 0 && nanosleep(&left, &left) != 0 && errno == EINTR) {
+        /* a signal cut it short: sleep the rest */
+    }
+}
+
+static int show(const json_t *data, enum cn_mode mode, const struct text *text)
+{
+    struct post_ctx ctx = {.data = data, .text = text};
+    const struct cn_backend be = {.ctx = &ctx, .post = post, .sleep_ms = sleep_ms};
+    const struct cn_opts opts = {
+        .runtime_dir = getenv("XDG_RUNTIME_DIR"),
+        .session_id = json_string_value(json_object_get(data, "session_id")),
+        .transcript = json_string_value(json_object_get(data, "transcript_path")),
+        .ask_delay_ms = cn_delay_ms(getenv("CLAUDE_NOTIFY_ASK_DELAY_MS")),
+        .now = time(NULL),
+    };
+    /* A dropped "asks" is not a failure: the prompt was answered, nothing to say. */
+    return cn_run(mode, &opts, &be) == CN_FAILED ? 1 : 0;
 }
 
 int main(int argc, char **argv)
@@ -114,9 +170,11 @@ int main(int argc, char **argv)
     int status;
     json_t *data = read_input();
     if (strcmp(mode, "stop") == 0) {
-        status = show(data, "Claude finished", "last_assistant_message", "Ready for what's next.", 160);
+        static const struct text finished = {"Claude finished", "last_assistant_message", "Ready for what's next.", 160};
+        status = show(data, CN_STOP, &finished);
     } else if (strcmp(mode, "permission") == 0) {
-        status = show(data, "Claude asks", "message", "Claude is waiting for your answer.", 220);
+        static const struct text asks = {"Claude asks", "message", "Claude is waiting for your answer.", 220};
+        status = show(data, CN_ASK, &asks);
     } else {
         fprintf(stderr, "claude-notify: desktop notifications for Claude Code hooks: claude-notify stop|permission\n");
         status = 1;

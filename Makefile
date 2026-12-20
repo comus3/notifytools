@@ -14,9 +14,9 @@ LIBDIR := $(PREFIX)/lib/notifytools
 CFLAGS := $(STRICT_CFLAGS) -I$(HERE)src -I$(HERE)tests $(shell pkg-config --cflags jansson libsystemd)
 LIBS := $(shell pkg-config --libs jansson libsystemd)
 
-MODULES := text notify bluez hold
+MODULES := text notify bluez hold session
 PROGRAMS := claude-notify bt-notify rice-notify-hold
-TESTS := test_text test_bluez test_hold
+TESTS := test_text test_bluez test_hold test_session
 
 .PHONY: all check install install-flat clean
 all: $(PROGRAMS:%=$(BUILD)/%)

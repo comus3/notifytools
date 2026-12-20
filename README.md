@@ -7,6 +7,16 @@ Python start-up).
   hooks: "Claude finished" on the Stop hook, "Claude asks" on a permission prompt. A click
   focuses the terminal or editor the session runs in. About 10 ms per hook. See
   `examples/claude-settings.json`.
+
+  One notification per Claude session: "Claude finished" replaces a "Claude asks" that is
+  still on screen instead of stacking under it. A "Claude asks" waits 4 seconds first and is
+  dropped if the session moved on meanwhile (the transcript changed because you answered at
+  the keyboard or the prompt was approved automatically, or a newer event of the session came
+  in). Set the wait with `CLAUDE_NOTIFY_ASK_DELAY_MS` (milliseconds, `0` posts at once). Run
+  the hooks with `"async": true` so the wait never holds Claude Code up. The last notification
+  id of each session is kept in `$XDG_RUNTIME_DIR/claude-notify/<session_id>.state`; files
+  older than a day are removed by the next run. Without `XDG_RUNTIME_DIR` or a session id in
+  the hook input, every event posts its own notification at once, as in 0.1.
 - **bt-notify**: a notification when a Bluetooth device connects or disconnects (BlueZ).
 - **rice-notify-hold**: for people who run two desktop sessions of one account on two VTs.
   While you are on the other session, notifications of this one are held silently
